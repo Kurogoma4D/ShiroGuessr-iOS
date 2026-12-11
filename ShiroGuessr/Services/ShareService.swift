@@ -30,7 +30,7 @@ class ShareService {
     /// Format score with comma separators
     /// - Parameter score: The score to format
     /// - Returns: Formatted score string (e.g., "4,523")
-    private static func formatScore(_ score: Int) -> String {
+    static func formatScore(_ score: Int) -> String {
         let formatter = NumberFormatter()
         formatter.numberStyle = .decimal
         return formatter.string(from: NSNumber(value: score)) ?? "\(score)"
@@ -66,6 +66,20 @@ class ShareService {
         return String(repeating: "⭐", count: starCount)
     }
 
+    /// Render the result card (score, round colors, store link) as an image
+    /// - Parameter gameState: The completed game state
+    /// - Returns: The rendered card, or nil if the game is not completed
+    static func generateShareImage(gameState: GameState) -> UIImage? {
+        guard gameState.isCompleted else {
+            return nil
+        }
+
+        let renderer = ImageRenderer(content: ShareCardView(gameState: gameState))
+        // The card is laid out in pixels, so one point maps to one pixel
+        renderer.scale = 1
+        return renderer.uiImage
+    }
+
     /// Copy text to clipboard
     /// - Parameter text: Text to copy
     static func copyToClipboard(_ text: String) {
@@ -73,7 +87,18 @@ class ShareService {
     }
 }
 
-/// SwiftUI wrapper for ShareLink with custom share text
+/// Share sheet carrying the result image together with the share text
+private struct ActivityView: UIViewControllerRepresentable {
+    let items: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+/// Button that shares the result image and text
 struct ShareButton: View {
     let gameState: GameState
     let label: String
@@ -87,10 +112,21 @@ struct ShareButton: View {
         self.useOutlinedStyle = useOutlinedStyle
     }
 
+    @State private var isPresented = false
+
+    /// Image first so targets that accept a single item pick the card
+    private var shareItems: [Any] {
+        let text = ShareService.generateShareText(gameState: gameState)
+        guard let image = ShareService.generateShareImage(gameState: gameState) else {
+            return [text]
+        }
+        return [image, text]
+    }
+
     var body: some View {
-        ShareLink(
-            item: ShareService.generateShareText(gameState: gameState)
-        ) {
+        Button {
+            isPresented = true
+        } label: {
             HStack {
                 Image(systemName: icon)
                     .font(.mdLabelLarge)
@@ -112,6 +148,10 @@ struct ShareButton: View {
                         .strokeBorder(Color.mdSecondary, lineWidth: 1.5)
                     : nil
             )
+        }
+        .sheet(isPresented: $isPresented) {
+            ActivityView(items: shareItems)
+                .presentationDetents([.medium, .large])
         }
     }
 }

@@ -1,4 +1,5 @@
 import Testing
+import UIKit
 @testable import ShiroGuessr
 
 @Suite("ShareService Tests")
@@ -126,6 +127,31 @@ struct ShareServiceTests {
         for round in gameState.rounds {
             #expect(shareText.contains("\(round.roundNumber):"))
         }
+    }
+
+    // MARK: - Generate Share Image Tests
+
+    @Test("Generate share image for completed game")
+    @MainActor
+    func generateShareImageForCompletedGame() throws {
+        let image = try #require(ShareService.generateShareImage(gameState: createTestGameState()))
+
+        #expect(image.size == ShareCardView.size)
+        #expect(image.scale == 1)
+    }
+
+    @Test("Generate share image for incomplete game")
+    @MainActor
+    func generateShareImageForIncompleteGame() {
+        let incompleteGameState = GameState(
+            rounds: [],
+            currentRoundIndex: 0,
+            isCompleted: false,
+            totalScore: 0,
+            timeLimit: nil
+        )
+
+        #expect(ShareService.generateShareImage(gameState: incompleteGameState) == nil)
     }
 
     // MARK: - Star Rating Tests
