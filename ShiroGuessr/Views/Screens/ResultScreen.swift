@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Screen displaying final game results with particle effects, score count-up,
@@ -14,6 +15,7 @@ struct ResultScreen: View {
     @State private var showBurst = false
     @State private var countUpTask: Task<Void, Never>?
     @StateObject private var adManager = InterstitialAdManager.shared
+    @Environment(\.requestReview) private var requestReview
 
     /// Whether the score qualifies for particle effects (3000+)
     private var showParticles: Bool {
@@ -82,6 +84,14 @@ struct ResultScreen: View {
         }
         .onDisappear {
             countUpTask?.cancel()
+        }
+        .task(id: countUpComplete) {
+            guard countUpComplete,
+                  ReviewPromptService.shouldRequestReview(totalScore: gameState.totalScore) else { return }
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            ReviewPromptService.markRequested()
+            requestReview()
         }
     }
 
